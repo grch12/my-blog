@@ -543,7 +543,78 @@ rc-service lightdm start
 
 如果你把 Xfce 的配置改坏了，删除或重命名 `~/.config/xfce4` 目录，重新登录即可恢复默认配置。
 
-## 13. 自动挂载 NTFS 分区
+## 13. 使媒体键正常工作
+
+许多笔记本电脑的键盘上都有播放/暂停、音量增大/减小、静音等键，这些键被称为媒体键。要使媒体键正常工作，我们还需要进行一些额外配置。
+
+音量键是最简单的。使用 `wpctl set-volume` 命令可以调整音量，只需在桌面环境的设置中添加快捷键，绑定到该命令。以 Xfce 为例，前往“设置”->“键盘”->“应用程序快捷键”，点击“添加”，输入：
+
+```bash
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+
+```
+
+并将按键设为音量增大键。音量减小键也一样，只是要将命令改为：
+
+```bash
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-
+```
+
+这里的 `2%` 就是每次按键时调整音量的步长，可根据自己需要调整。
+
+`wpctl set-mute` 命令可以切换静音。将静音键绑定到以下命令：
+
+```bash
+wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+```
+
+播放/暂停、上一曲、下一曲之类的键则要麻烦一些，需要对应的应用程序支持 MPRIS 接口，该接口提供了媒体播放器的基本控制机制。大部分主流软件已支持 MPRIS，包括：
+
+- Firefox
+- Chromium
+- VLC
+- Spotify
+
+`playerctl` 是命令行的 MPRIS 播放器控制器，这个包目前位于社区仓库中，默认未启用，所以需要先启用社区仓库。编辑 `/etc/apk/repositories`，将 community 前面的注释符删除，然后运行：
+
+```bash
+sudo apk update
+sudo apk add playerctl
+```
+
+将播放/暂停键绑定到：
+
+```bash
+playerctl play-pause
+```
+
+将上一曲键绑定到：
+
+```bash
+playerctl previous
+```
+
+将下一曲键绑定到：
+
+```bash
+playerctl next
+```
+
+`playerctl` 默认会将命令发送到它找到的第一个播放器。`playerctld` 守护进程可以跟踪播放器的活动，将命令发送到最近使用的播放器，需使用 `playerctld daemon` 命令运行。我们可以创建一个 OpenRC local 服务自动启动它。在 `/etc/local.d` 目录中创建一个名为 `start-playerctld.start` 的文件，写入以下内容：
+
+```bash
+#!/bin/sh
+
+playerctld daemon
+```
+
+然后给它赋予可执行权限，并启用 local 服务：
+
+```bash
+sudo chmod +x start-playerctld.start
+sudo rc-update add local
+```
+
+## 14. 自动挂载 NTFS 分区
 
 自内核版本 5.15 开始，原生 NTFS 驱动被并入 Linux 内核主线，不再需要 `ntfs-3g`。我们拥有了 Windows 和 Alpine Linux 双系统，要想在 Alpine 中自动挂载 Windows 所在的 NTFS 分区，可以这样做：
 
@@ -565,9 +636,27 @@ sudo mount -a
 
 因为 Linux 的 NTFS 驱动目前还不太稳定，有可能造成文件系统损坏，所以我们使用 `ro` 参数将它设置为只读。如果你足够大胆，可以将 `ro` 改为 `defaults`，允许读写。建议不要将 Windows 系统分区挂载为可写，同时及时更新 Linux 内核以获得最新的驱动程序改进。对于重要的场合，依然是使用 FAT32 最为保险。
 
-## 14. 添加交换文件
+## 15. 自动挂载可移动存储设备
 
-Alpine 的确是相当轻量，全部装完后占用磁盘空间只有 3GB 多，进入桌面环境后占用内存不到 500MB。但是这台电脑内存只有 1GB，实在太少了，稍微多开一些软件就会非常卡顿。我们可以添加交换文件来解决这个问题：
+大多数文件管理器都依赖于 GVFS 提供的虚拟文件系统和 Udisks 提供的存储设备管理功能以实现自动挂载。安装它们：
+
+```bash
+sudo apk add gvfs-fuse udisks2
+```
+
+然后需要在文件管理器和桌面环境的设置中启用相关功能。还是以 Xfce 为例，打开 Thunar，前往“编辑”->“首选项”->“高级”->“卷管理”，勾选“启用卷管理”，再前往“设置”->“可移动驱动器和介质”，勾选“热拔插时挂载可移动驱动器”。
+
+Udisks 默认将设备挂载到 `/run/media/$USER` 下，如果希望挂载到 `/media` 下，编辑 `/etc/udev/rules.d/99-udisks2.rules`，写入：
+
+```
+ENV{ID_FS_USAGE}="filesystem|other|crypto", ENV{UDISKS_FILESYSTEM_SHARED}="1"
+```
+
+然后重启。
+
+## 16. 添加交换文件
+
+Alpine 的确是相当轻量，全部装完后占用磁盘空间只有 3GB 多，进入桌面环境后占用内存仅约 500MB。但是这台电脑内存只有 1GB，实在太少了，稍微多开一些软件就会非常卡顿。我们可以添加交换文件来解决这个问题：
 
 ```bash
 # 创建 1GB 的交换文件，填充为 0
@@ -592,9 +681,9 @@ sudo rc-update add swap
 
 添加了 1GB 交换文件后，用 Firefox 浏览一些网页、写一些简单的程序都完全没有问题，成功实现变废为宝。
 
-## 15. 其他提示与建议
+## 17. 其他提示与建议
 
-### 15.1
+### 17.1
 
 要更新 Alpine 到新的 release，先编辑 `/etc/apk/repositories`，将所有的版本号（如 `v3.23`）替换为最新版（如 `v3.24`），然后运行：
 
@@ -603,7 +692,7 @@ sudo apk update
 sudo apk upgrade --available
 ```
 
-### 15.2
+### 17.2
 
 Alpine 使用 musl libc，无法直接运行 glibc 程序。安装软件时，优先使用官方包管理器 APK，还可以尝试 Flatpak。如果实在需要运行 glibc 程序，先安装兼容层：
 
@@ -611,7 +700,7 @@ Alpine 使用 musl libc，无法直接运行 glibc 程序。安装软件时，�
 sudo apk add gcompat
 ```
 
-### 15.3
+### 17.3
 
 OpenRC 服务管理常用命令：
 
@@ -638,7 +727,7 @@ rc-update show <运行级别>
 rc-status
 ```
 
-### 15.4
+### 17.4
 
 APK 包管理常用命令：
 
@@ -668,6 +757,10 @@ apk upgrade [<包名>]
 setup-apkrepos
 ```
 
-### 15.5
+### 17.5
 
 网络上关于 Alpine 的资源相对较少，[Arch Wiki](https://wiki.archlinuxcn.org) 与 [Gentoo Wiki](https://wiki.gentoo.org) 有时会非常有用。
+
+---
+
+**2026年11月15日更新**：添加了“使媒体键正常工作”与“自动挂载可移动存储设备”两节
