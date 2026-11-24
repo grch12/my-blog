@@ -104,7 +104,7 @@ call LspAddServer([#{
 
 ```viml
 " 查看声明
-nnoremap <leader>pd :LspPeekDeclaration<CR>
+nnoremap <Leader>pd :LspPeekDeclaration<CR>
 ```
 
 之后按 `\pd` 就可以查看当前光标所在的符号的声明了。
@@ -176,12 +176,36 @@ call LspOptionsSet(#{
 
 启用前各种符号都是白色，现在它们会按类型（函数、变量、类等）进行高亮。
 
+默认只有在正常模式下文本改变后才会重新高亮，要实现在插入模式下也实时更新高亮，编辑 `~/.vim/pack/downloads/opt/lsp/autoload/lsp/semantichighlight.vim`，搜索 `TextChanged`，找到下面这段代码：
+
+```viml
+  acmds->add({bufnr: bnr,
+	      event: 'TextChanged',
+	      group: 'LSPBufferAutocmds',
+	      cmd: $'LspUpdateSemanticHighlight({bnr})'})
+```
+
+在它的后面添加：
+
+```viml
+  acmds->add({bufnr: bnr,
+	      event: 'TextChangedI',
+	      group: 'LSPBufferAutocmds',
+	      cmd: $'LspUpdateSemanticHighlight({bnr})'})
+  acmds->add({bufnr: bnr,
+	      event: 'TextChangedP',
+	      group: 'LSPBufferAutocmds',
+	      cmd: $'LspUpdateSemanticHighlight({bnr})'})
+```
+
+保存并重新打开 Vim，现在高亮会随着编辑实时更新了。
+
 ### 使用 Tab 键接受自动补全
 
 在 `.vimrc` 中添加：
 
 ```viml
-inoremap <expr> <Tab> pumvisible() ? "<C-y>" : "<Tab>"
+inoremap <expr> <Tab> pumvisible() ? '<C-y>' : '<Tab>'
 ```
 
 按 Tab 时，会调用 `pumvisible` 函数判断自动补全菜单是否可见。如果可见，则接受自动补全（`<C-y>`），否则就是普通的 Tab 键。
