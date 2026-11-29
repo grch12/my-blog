@@ -378,7 +378,7 @@ Fcitx5 的自带词库已经挺大的了，远超我预料。如果你还觉得�
 我们可以使用 `wpa_supplicant` 来连接无线网络，但是这样很麻烦。要获得更方便、更高级的网络管理，可以安装 `networkmanager`：
 
 ```bash
-sudo apk add networkmanager networkmanager-tui
+sudo apk add networkmanager networkmanager-cli
 ```
 
 要允许非 root 用户通过 NetworkManager 管理网络，需要将他们加入到 `plugdev` 组：
@@ -388,7 +388,30 @@ sudo apk add networkmanager networkmanager-tui
 sudo addgroup $USER plugdev
 ```
 
-安装好后，就可以使用 `nmtui` 命令直观地管理网络了。
+编辑 `/etc/NetworkManager/NetworkManager.conf`：
+
+```
+[main]
+dhcp=internal
+plugins=ifupdown,keyfile
+
+[ifupdown]
+managed=true
+
+[device]
+# 随机 MAC 地址，可选择性启用
+wifi.scan-rand-mac-address=yes
+wifi.backend=wpa_supplicant
+```
+
+禁用冲突的服务：
+
+```bash
+sudo rc-update del networking boot
+sudo rc-update del wpa_supplicant boot
+```
+
+重启之后，就可以使用 `nmcli` 命令管理网络了。NetworkManager 将完全接管网络，之后不应再编辑 `/etc/network/interfaces`，也不应再直接使用 `wpa_supplicant` 和 `wpa_cli` 命令。
 
 要想将 NetworkManager 与桌面环境集成，在图形界面中管理网络，还需要安装别的软件包，具体根据你之前选择的桌面环境而定。对于 Xfce，可以安装 `network-manager-applet`：
 
@@ -399,23 +422,6 @@ sudo apk add network-manager-applet
 重启之后，可以在右上角看到一个小图标，点击它即可选择要连接的网络。设置中也会多出一项“高级网络设置”。
 
 非 Xfce 用户可以参考 [Arch Wiki](https://wiki.archlinuxcn.org/wiki/NetworkManager)。
-
-我的无线网卡有一个硬件开关，我每次开机时都需要手动打开它，否则系统无法启动，即使有时候我不需要网络。这是因为它对应的接口被配置成了 `auto`，因此在开机时系统会不断尝试连接。要解决这个问题，可以编辑 `/etc/network/interfaces`。
-
-现在的 `/etc/network/interfaces` 的内容应该是这样的：
-
-```
-auto lo
-iface lo inet loopback
-
-auto eth0
-iface eth0 inet dhcp
-
-auto wlan0
-iface wlan0 inet dhcp
-```
-
-将 `wlan0` 前面的 `auto` 改成 `allow-hotplug` 就好了。现在只有打开开关后系统才会尝试连接无线网络。
 
 ## 11. 声音
 
@@ -750,6 +756,9 @@ apk info
 # 更新包索引
 apk update
 
+# 列出可更新的包
+apk version -l '<'
+
 # 更新已安装的包，如果未指定包名则更新所有已安装的包
 apk upgrade [<包名>]
 
@@ -764,3 +773,5 @@ setup-apkrepos
 ---
 
 **2026年11月15日更新**：添加了“使媒体键正常工作”与“自动挂载可移动存储设备”两节
+
+**2026年11月29日更新**：修正了一些错误的内容

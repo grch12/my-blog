@@ -16,6 +16,26 @@ tags: [C, C++, Vim]
 - 可自定义程度不如 Vim
 - 我是 Vim 党
 
+Vim 用起来实在太爽了，举个例子，很多人都知道在 Vim 中按 `dd` 可以删除当前行，你们可能觉得这没什么了不起的，但假如要删除 1000 行呢？这时候 Vim 的优势就体现出来了，只需按：
+
+```
+1000dd
+```
+
+再比如，有一个很长的字符串：
+
+```c
+const char* str = "This is a very very very very very very very long string.";
+```
+
+现在要修改它，用其他编辑器的话，得费劲巴拉地去选中或者狂按退格，而在 Vim 中，只需将光标移到字符串上，然后按：
+
+```
+ci"
+```
+
+可以说，一旦你真的理解了 Vim 的逻辑，就再也回不去、看不上其他任何编辑器了。
+
 ## 为什么不用 Neovim？
 
 网上能看到很多折腾 Neovim 的教程，而关于 Vim 的却较少。但实际上，Neovim 能做到的 Vim 基本也都能。而且 Neovim 更慢也更 buggy。
@@ -54,8 +74,16 @@ set cursorline
 set wildmenu
 " 高亮搜索结果
 set hlsearch
+" 输入搜索模式时立刻显示匹配结果
+set incsearch
 " 按空格键时取消高亮
 nnoremap <Space> :nohlsearch<CR>
+" 当文件在 Vim 外被修改时，自动重新读取
+set autoread
+" 总是显示状态栏
+set laststatus=2
+" 显示光标位置
+set ruler
 ```
 
 ## 添加 LSP 插件
